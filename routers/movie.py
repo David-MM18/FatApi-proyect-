@@ -7,6 +7,7 @@ from config.database import Session
 from models.movie import Movie as MovieModel
 from fastapi.encoders import jsonable_encoder
 from middlewares.jwt_bearer import JWTBearer
+from services.movie import MovieServices
 
 movie_router = APIRouter()
 
@@ -34,7 +35,7 @@ class Movie(BaseModel):
 @movie_router.get('/movies', tags=['movies'], response_model=List[Movie], status_code=200, dependencies=[Depends(JWTBearer())])
 def get_movies() -> List[Movie]:
     db = Session()
-    result = db.query(MovieModel).all()
+    result = MovieServices(db).get_movies()
     return JSONResponse(status_code=200, content=jsonable_encoder(result))
 
 ## Consulta
@@ -42,7 +43,7 @@ def get_movies() -> List[Movie]:
 @movie_router.get('/movies/{id}', tags=['movies'], response_model=Movie)
 def get_movie(id: int = Path(ge=1, le=2000)) -> Movie:
     db = Session()
-    result = db.query(MovieModel).filter(MovieModel.id == id).first()
+    result = MovieServices(db).get_movie(id)
     if not result:
          return JSONResponse(status_code=404, content ={'message': "No encontrado"})
     
@@ -53,7 +54,7 @@ def get_movie(id: int = Path(ge=1, le=2000)) -> Movie:
 @movie_router.get('/movies/', tags=['movies'], response_model=List[Movie])
 def get_movies_by_category(category: str = Query(min_length=5, max_length=15)) -> List[Movie]:
     db = Session()
-    result = db.query(MovieModel).filter(MovieModel.Category).all()
+    result = MovieServices(db).get_movies_by_category(category)
     return JSONResponse(status_code=200, content=jsonable_encoder(result))
 
 ## Registro
