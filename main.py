@@ -3,23 +3,22 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 from typing import Optional, List
 from jwt_manager import create_token, validate_token
-from fastapi.security import HTTPBearer
 from config.database import Session, engine, Base
 from models.movie import Movie as MovieModel
 from fastapi.encoders import jsonable_encoder
+from middlewares.error_handler import Error_Handler
+from middlewares.jwt_bearer import JWTBearer
 
 app = FastAPI()
 app.title = "Mi aplicación con  FastAPI"
 app.version = "0.0.1"
 
+## Opcion de manejo de errores
+app.add_middleware(Error_Handler)
+
 Base.metadata.create_all(bind=engine)
 
-class JWTBearer(HTTPBearer):
-    async def __call__(self, request: Request):
-        auth = await super().__call__(request)
-        data = validate_token(auth.credentials)
-        if data['email'] != "admin@gmail.com":
-            raise HTTPException(status_code=403, detail="Credenciales son invalidas")
+
 
 class User(BaseModel):
     email:str
@@ -81,6 +80,8 @@ def get_movies() -> List[Movie]:
     result = db.query(MovieModel).all()
     return JSONResponse(status_code=200, content=jsonable_encoder(result))
 
+## Consulta
+
 @app.get('/movies/{id}', tags=['movies'], response_model=Movie)
 def get_movie(id: int = Path(ge=1, le=2000)) -> Movie:
     db = Session()
@@ -90,11 +91,15 @@ def get_movie(id: int = Path(ge=1, le=2000)) -> Movie:
     
     return JSONResponse(status_code=200, content=jsonable_encoder(result))
 
+## Consulta por categoria
+
 @app.get('/movies/', tags=['movies'], response_model=List[Movie])
 def get_movies_by_category(category: str = Query(min_length=5, max_length=15)) -> List[Movie]:
     db = Session()
     result = db.query(MovieModel).filter(MovieModel.Category).all()
     return JSONResponse(status_code=200, content=jsonable_encoder(result))
+
+## Registro
 
 @app.post('/movies', tags=['movies'], response_model=dict, status_code=201)
 def create_movie(movie: Movie) -> dict:
@@ -103,6 +108,8 @@ def create_movie(movie: Movie) -> dict:
     db.add(new_movie)
     db.commit()
     return JSONResponse(status_code=201, content={"message": "Se ha registrado la película"})
+
+## Actualizacion de base de datos
 
 @app.put('/movies/{id}', tags=['movies'], response_model=dict, status_code=200)
 def update_movie(id: int, movie: Movie)-> dict:
